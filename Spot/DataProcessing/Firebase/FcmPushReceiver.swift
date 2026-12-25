@@ -531,16 +531,33 @@ final class PushReceiver: SharedInstance {
         fatalError("couldn't find in app_data \(key)")
     }
 
+    private func headerValue(_ raw: String, prefix: String) -> String {
+        for part in raw.split(separator: ";") {
+            let value = part.trimmingCharacters(in: .whitespaces)
+            if value.hasPrefix(prefix) {
+                return String(value.dropFirst(prefix.count))
+            }
+        }
+        return raw.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func paddedBase64(_ value: String) -> String {
+        value + String(repeating: "=", count: (4 - value.count % 4) % 4)
+    }
+
     private func handleDataMessage(msg: McsProto_DataMessageStanza) {
         if appDataByKey(msg: msg, key: "message_type", doNotRaise: true) == "deleted_messages" {
             // The deleted_messages message does not contain data.
             return
         }
-        let cryptoKey = String(appDataByKey(msg: msg, key: "crypto-key").dropFirst(3)) // strip dh=
-        let salt = String(appDataByKey(msg: msg, key: "encryption").dropFirst(5)) // strip salt=
-        let subtype = appDataByKey(msg: msg, key: "subtype")
 
-        guard let credentials else { return }
+        let rawCryptoKey = appDataByKey(msg: msg, key: "crypto-key", doNotRaise: true)
+        let rawEncryption = appDataByKey(msg: msg, key: "encryption", doNotRaise: true)
+        let subtype = appDataByKey(msg: msg, key: "subtype", doNotRaise: true)
+        let cryptoKey = paddedBase64(headerValue(rawCryptoKey, prefix: "dh="))
+        let salt = paddedBase64(headerValue(rawEncryption, prefix: "salt="))
+
+        guard !cryptoKey.isEmpty, !salt.isEmpty, let credentials else { return }
 
         if subtype != credentials.gcm.app_id {}
 

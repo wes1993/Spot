@@ -11,18 +11,24 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Select and verify Xcode 27 / iOS 27 SDK
         run: |
           XCODE_PATH="$(xcode-select -p)"
           echo "Using Xcode at: $XCODE_PATH"
           xcodebuild -version
+          SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $SDK_VERSION"
+          case "$SDK_VERSION" in
+            27.*) ;;
+            *) echo "Expected iOS 27 SDK, found $SDK_VERSION"; exit 1 ;;
+          esac
 
       - name: Resolve Swift packages
         run: |
